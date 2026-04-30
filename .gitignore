@@ -1,0 +1,5 @@
+venv/
+__pycache__/
+*.pyc
+training_history.png
+lovecraft_transformer.keras
