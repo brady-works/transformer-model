@@ -9,12 +9,20 @@ import glob
 # STEP 1: LOAD AND PREPARE DATA
 # ============================================================
 
-# load all txt files from the text_files folder and combine them
+# load all txt files and combine them
 text = ""
-for filepath in glob.glob('text_files/*.txt'):
+for filepath in glob.glob('/content/*.txt'):
     with open(filepath, 'r', encoding='utf-8') as f:
         text += f.read().lower()
         text += "\n"
+
+# clean text - only keep normal readable characters
+allowed_chars = "abcdefghijklmnopqrstuvwxyz0123456789 .,;:!?'-\"\n"
+clean_text = ""
+for c in text:
+    if c in allowed_chars:
+        clean_text += c
+text = clean_text
 
 print(f"Total characters: {len(text)}")
 
@@ -39,7 +47,7 @@ EMBED_DIM = 64
 NUM_HEADS = 4
 FF_DIM = 128
 BATCH_SIZE = 64
-EPOCHS = 1
+EPOCHS = 20
 
 # convert entire text to a list of numbers
 text_as_int = []
@@ -88,7 +96,7 @@ def build_transformer(vocab_size, seq_length, embed_dim, num_heads, ff_dim):
         num_heads=num_heads,
         key_dim=embed_dim
     )(x, x)
-    # add the attention output to the original input and normalize
+    # add attention output to original input and normalize
     x = layers.LayerNormalization()(x + attention_output)
 
     # feed forward network - two dense layers
@@ -110,8 +118,10 @@ def build_transformer(vocab_size, seq_length, embed_dim, num_heads, ff_dim):
     x = layers.LayerNormalization()(x + ff_output)
 
     # OUTPUT
-    # average across the sequence to get one vector
-    x = layers.GlobalAveragePooling1D()(x)
+    # use only the last character position to predict the next character
+    # this is better than averaging the whole sequence
+    x = x[:, -1, :]
+
     # dense layer to learn from that vector
     x = layers.Dense(128, activation='relu')(x)
     # output layer - one probability per character in vocabulary
