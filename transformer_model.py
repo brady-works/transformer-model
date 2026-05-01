@@ -98,12 +98,16 @@ def build_transformer(vocab_size, seq_length, embed_dim, num_heads, ff_dim):
     )(x, x)
     # add attention output to original input and normalize
     x = layers.LayerNormalization()(x + attention_output)
+    # dropout to prevent overfitting
+    x = layers.Dropout(0.1)(x)
 
     # feed forward network - two dense layers
     ff_output = layers.Dense(ff_dim, activation='relu')(x)
     ff_output = layers.Dense(embed_dim)(ff_output)
     # add feed forward output to previous and normalize
     x = layers.LayerNormalization()(x + ff_output)
+    # dropout to prevent overfitting
+    x = layers.Dropout(0.1)(x)
 
     # TRANSFORMER BLOCK 2
     # same structure as block 1 but learns different patterns
@@ -112,10 +116,14 @@ def build_transformer(vocab_size, seq_length, embed_dim, num_heads, ff_dim):
         key_dim=embed_dim
     )(x, x)
     x = layers.LayerNormalization()(x + attention_output)
+    # dropout to prevent overfitting
+    x = layers.Dropout(0.1)(x)
 
     ff_output = layers.Dense(ff_dim, activation='relu')(x)
     ff_output = layers.Dense(embed_dim)(ff_output)
     x = layers.LayerNormalization()(x + ff_output)
+    # dropout to prevent overfitting
+    x = layers.Dropout(0.1)(x)
 
     # OUTPUT
     # use only the last character position to predict the next character
@@ -143,11 +151,21 @@ model.summary()
 # STEP 3: TRAIN
 # ============================================================
 
+# early stopping - stops training if val_loss stops improving
+# patience=3 means stop if no improvement for 3 epochs in a row
+# restore_best_weights means go back to the best version automatically
+early_stop = keras.callbacks.EarlyStopping(
+    monitor='val_loss',
+    patience=3,
+    restore_best_weights=True
+)
+
 history = model.fit(
     X, y,
     batch_size=BATCH_SIZE,
     epochs=EPOCHS,
     validation_split=0.1,
+    callbacks=[early_stop],
     verbose=1
 )
 
@@ -227,12 +245,12 @@ def generate_text(model, start_string, length=500, temperature=1.0):
 
     return generated
 
-# generate with three different temperatures to show in paper
-print("=== TEMPERATURE 0.5 (more predictable) ===")
-print(generate_text(model, start_string="the ", length=300, temperature=0.5))
+# generate with three temperatures as suggested
+print("=== TEMPERATURE 0.8 (more predictable) ===")
+print(generate_text(model, start_string="the ", length=300, temperature=0.8))
 
 print("\n=== TEMPERATURE 1.0 (balanced) ===")
 print(generate_text(model, start_string="the ", length=300, temperature=1.0))
 
-print("\n=== TEMPERATURE 1.5 (more creative/random) ===")
-print(generate_text(model, start_string="the ", length=300, temperature=1.5))
+print("\n=== TEMPERATURE 1.2 (more creative) ===")
+print(generate_text(model, start_string="the ", length=300, temperature=1.2))
